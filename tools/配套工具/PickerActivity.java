@@ -44,15 +44,15 @@ import java.util.List;
  *  1. 列出所有已装应用 nativeLibraryDir 里的 .so 及大小；
  *  2. 模拟「官方原判」与「补丁后判定」的差异；
  *  3. 让用户填包名 + ksud 库名，生成/执行 su 脚本把 su_manager
- *     写进 df.root 的设备保护存储 pref —— 不改官方 APK 也能让它显示已选中。
+ *     写进 com.zitan.dirtyfragx 的设备保护存储 pref —— 不改 APK 也能让它显示已选中。
  *
  * 不含提权逻辑、不 insmod、不改 SELinux。
  */
 public class PickerActivity extends Activity {
 
-    static final String DF_PKG = "df.root";
+    static final String DF_PKG = "com.zitan.dirtyfragx";
     static final String PREF_PATH =
-            "/data/user_de/0/df.root/shared_prefs/dfroot.xml";
+            "/data/user_de/0/com.zitan.dirtyfragx/shared_prefs/dfroot.xml";
 
     /** 官方 ExploitRunner.KSUD_SKIP（原版，3 项） */
     static final String[] SKIP_OFFICIAL = {
@@ -539,7 +539,7 @@ public class PickerActivity extends Activity {
     private void showResult(boolean ok, String out) {
         try {
             new android.app.AlertDialog.Builder(this)
-                    .setTitle(ok ? "已写入 df.root" : "未能写入")
+                    .setTitle(ok ? "已写入 " + DF_PKG : "未能写入")
                     .setMessage((ok
                             ? "重新打开 DirtyFragX，「SU 管理器」卡片应显示你选的管理器。\n\n"
                             : "没有 root 或 su 被拒。脚本已复制到剪贴板，"
@@ -599,7 +599,7 @@ public class PickerActivity extends Activity {
             if (it != null) {
                 it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(it);
-            } else toast("未安装 DirtyFragX (df.root)");
+            } else toast("未安装 DirtyFragX (" + DF_PKG + ")");
         } catch (Throwable t) { toast("打开失败: " + t); }
     }
 }

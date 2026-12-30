@@ -33,8 +33,6 @@
     <string name="update_checking">正在检查更新…</string>
     <string name="update_latest">已是最新版本</string>
     <string name="update_check_failed">检查更新失败，请检查网络</string>
-    <string name="notice_title">公告</string>
-    <string name="notice_ok">知道了</string>
     <string name="odin_availability">Odin 下载模式可用性</string>
     <string name="odin">Odin</string>
     <string name="run_behavior">运行行为</string>
@@ -119,10 +117,9 @@
     <string name="su_pkg_missing">未安装：%1$s</string>
     <string name="su_lib_missing">找不到该库：%1$s</string>
     <string name="su_picked">已选：%1$s (%2$s)</string>
-    <!-- 历史优化：运行前预检 / 公告 -->
+    <!-- 历史优化：运行前预检 -->
     <string name="preflight_title">iQOO Neo8 运行前预检（只读）</string>
     <string name="preflight_copy">复制报告</string>
     <string name="preflight_copied">预检报告已复制</string>
     <string name="preflight_hint">长按「开始运行」查看只读诊断</string>
-    <string name="notice_never">不再显示</string>
 </resources>

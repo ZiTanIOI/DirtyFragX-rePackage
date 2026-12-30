@@ -33,8 +33,6 @@
     <string name="update_checking">Checking for updates…</string>
     <string name="update_latest">You are on the latest version</string>
     <string name="update_check_failed">Couldn\'t check for updates</string>
-    <string name="notice_title">Announcement</string>
-    <string name="notice_ok">Got it</string>
     <string name="odin_availability">Odin download mode availability</string>
     <string name="odin">Odin</string>
     <string name="run_behavior">Run behavior</string>
@@ -126,10 +124,9 @@
     <string name="su_pkg_missing">Not installed: %1$s</string>
     <string name="su_lib_missing">Library not found: %1$s</string>
     <string name="su_picked">Selected: %1$s (%2$s)</string>
-    <!-- 历史优化：运行前预检 / 公告 -->
+    <!-- 历史优化：运行前预检 -->
     <string name="preflight_title">iQOO Neo8 preflight (read-only)</string>
     <string name="preflight_copy">Copy report</string>
     <string name="preflight_copied">Preflight report copied</string>
     <string name="preflight_hint">Long-press Run for a read-only diagnostic</string>
-    <string name="notice_never">Don\'t show again</string>
 </resources>

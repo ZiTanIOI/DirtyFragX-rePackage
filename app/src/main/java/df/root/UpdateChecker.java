@@ -2,9 +2,7 @@ package df.root;
 
 import android.app.Activity;
 import android.app.Dialog;
-import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
@@ -49,21 +47,19 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Startup update check with an in-app download and installer hand-off.
+ * Manual update check with an in-app download and installer hand-off. It is
+ * only triggered from Settings - the app no longer checks or shows anything
+ * automatically on launch.
  *
  * <p>Rather than guessing whether the user is in mainland China (IP geolocation
  * breaks behind VPNs and on roaming/HK nodes), both release APIs are queried at
  * the same time and the faster one wins: Gitee answers quickly from inside
  * China, GitHub from everywhere else. When both answer, the higher version is
  * used so a stale mirror cannot hide a release.
- *
- * <p>The same dual-source fetch loads the announcement in {@code notice.json},
- * which is shown on every launch and can only be dismissed with its button.
  */
 final class UpdateChecker {
 
@@ -77,95 +73,26 @@ final class UpdateChecker {
             "https://github.com/dugongzi/DirtyFragX/releases";
     private static final String GITEE_RELEASES =
             "https://gitee.com/blblwanfeng/DirtyFragX/releases";
-    private static final String GITHUB_NOTICE =
-            "https://raw.githubusercontent.com/dugongzi/DirtyFragX/master/notice.json";
-    private static final String GITEE_NOTICE =
-            "https://gitee.com/blblwanfeng/DirtyFragX/raw/master/notice.json";
-    /** CDN mirror of the GitHub copy: usually far faster than Gitee raw in
-     *  mainland China, and it is not affected by raw.githubusercontent.com
-     *  being blocked. */
-    private static final String JSDELIVR_NOTICE =
-            "https://cdn.jsdelivr.net/gh/dugongzi/DirtyFragX@master/notice.json";
-    private static final String[] NOTICE_SOURCES =
-            {GITEE_NOTICE, JSDELIVR_NOTICE, GITHUB_NOTICE};
 
     private static final int CONNECT_TIMEOUT_MS = 4000;
     private static final int READ_TIMEOUT_MS = 4000;
-    // Gitee's raw endpoint is cold-cached and can take well over 4s on the
-    // first request after a launch, so notices get a longer deadline.
-    private static final int NOTICE_CONNECT_TIMEOUT_MS = 10000;
-    private static final int NOTICE_READ_TIMEOUT_MS = 10000;
-    /** Returned by {@link #fetchNotice} when a source answered "no notice". */
-    private static final Notice NO_NOTICE = new Notice(null, null);
-    private static final String PREFS = "updates";
 
     private final Activity activity;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService net = Executors.newFixedThreadPool(2);
-    private final ExecutorService noticeNet = Executors.newFixedThreadPool(3);
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private volatile boolean cancelled;
     private volatile boolean manualChecking;
 
     private Dialog updateDialog;
-    private Dialog noticeDialog;
-    /** The announcement currently on screen, so an update can take over and
-     *  put it back once the update dialog is gone. */
-    private Notice showingNotice;
-    /** An announcement waiting for the update prompt or download to finish. */
-    private Notice pendingNotice;
 
     UpdateChecker(Activity activity) {
         this.activity = activity;
     }
 
-    /** Called from onCreate. Shows a cached result immediately and always
-     *  queries both sources in the background on every launch. */
-    void checkOnStart() {
-        SharedPreferences sp = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        Release cached = cachedRelease(sp);
-        if (cached != null && isNewer(cached.tag)) {
-            showUpdateDialog(cached);
-        }
-        io.execute(() -> {
-            Release r = fetchFastest();
-            if (cancelled || r == null) return;
-            SharedPreferences.Editor ed = sp.edit();
-            if (!isNewer(r.tag)) {
-                ed.remove("cached_tag").remove("cached_notes")
-                        .remove("cached_apk").remove("cached_page").apply();
-                return;
-            }
-            ed.putString("cached_tag", r.tag)
-                    .putString("cached_notes", r.notes)
-                    .putString("cached_apk", r.apkUrl)
-                    .putString("cached_page", r.pageUrl)
-                    .apply();
-            showUpdateDialog(r);
-        });
-    }
-
-    /** Fetches the announcement from every mirror on each launch. Nothing is
-     *  cached locally: the first mirror that answers with a notice wins and
-     *  the dialog appears right then. */
-    void checkAnnouncement() {
-        final AtomicBoolean applied = new AtomicBoolean(false);
-        for (String url : NOTICE_SOURCES) {
-            try {
-                noticeNet.execute(() -> {
-                    Notice n = fetchNotice(url);
-                    if (n == null || n == NO_NOTICE) return;
-                    if (applied.compareAndSet(false, true)) showNotice(n);
-                });
-            } catch (RejectedExecutionException e) {
-                // cancel() shut the pool down while the check was starting.
-            }
-        }
-    }
-
-    /** Manual check from Settings → About. Unlike the startup check this
-     *  always reports the outcome, including "already up to date" and
-     *  failures, so the user gets feedback from the tap. */
+    /** Manual check from Settings → About. It always reports the outcome,
+     *  including "already up to date" and failures, so the user gets feedback
+     *  from the tap. */
     void checkManually() {
         if (manualChecking || cancelled) return;
         manualChecking = true;
@@ -203,19 +130,12 @@ final class UpdateChecker {
     void cancel() {
         cancelled = true;
         net.shutdownNow();
-        noticeNet.shutdownNow();
         io.shutdownNow();
         main.post(() -> {
             if (updateDialog != null) {
                 updateDialog.dismiss();
                 updateDialog = null;
             }
-            if (noticeDialog != null) {
-                noticeDialog.dismiss();
-                noticeDialog = null;
-            }
-            pendingNotice = null;
-            showingNotice = null;
         });
     }
 
@@ -308,48 +228,12 @@ final class UpdateChecker {
         }
     }
 
-    private Notice fetchNotice(String url) {
-        HttpURLConnection c = null;
-        try {
-            c = (HttpURLConnection) new URL(url).openConnection();
-            c.setConnectTimeout(NOTICE_CONNECT_TIMEOUT_MS);
-            c.setReadTimeout(NOTICE_READ_TIMEOUT_MS);
-            c.setRequestProperty("User-Agent", "DirtyFragX/" + BuildConfig.VERSION_NAME);
-            c.setRequestProperty("Cache-Control", "no-cache");
-            int code = c.getResponseCode();
-            if (code == HttpURLConnection.HTTP_NOT_FOUND) return NO_NOTICE;
-            if (code != HttpURLConnection.HTTP_OK) return null;
-
-            JSONObject o = new JSONObject(readAll(c.getInputStream()));
-            if (!o.optBoolean("enabled", true)) return NO_NOTICE;
-            String title = o.optString("title", "").trim();
-            String content = o.optString("content", "").trim();
-            if (content.isEmpty()) return NO_NOTICE;
-            if (title.isEmpty()) title = activity.getString(R.string.notice_title);
-            return new Notice(title, content);
-        } catch (Exception e) {
-            Log.i(TAG, "notice source unavailable: " + url + " (" + e + ")");
-            return null;
-        } finally {
-            if (c != null) c.disconnect();
-        }
-    }
-
     // ---- UI -----------------------------------------------------------------
 
     private void showUpdateDialog(Release r) {
         main.post(() -> {
             if (isDead()) return;
             if (updateDialog != null && updateDialog.isShowing()) return;
-            // The update prompt has priority over the announcement: take the
-            // screen from it and bring it back once this dialog is gone.
-            if (noticeDialog != null) {
-                pendingNotice = showingNotice;
-                showingNotice = null;
-                Dialog d = noticeDialog;
-                noticeDialog = null;
-                d.dismiss();
-            }
             String notes = r.notes == null ? "" : r.notes.trim();
             if (notes.length() > 600) notes = notes.substring(0, 600) + "…";
 
@@ -398,89 +282,11 @@ final class UpdateChecker {
             });
             dialog.setOnDismissListener(d -> {
                 if (updateDialog == dialog) updateDialog = null;
-                pumpDialogs();
             });
             dialog.show();
             if (window != null) sizeDialog(window);
             updateDialog = dialog;
             clampScrollHeight(view.findViewById(R.id.updateScroller));
-        });
-    }
-
-    /** Shows whatever is waiting once the higher-priority dialogs are gone.
-     *  Updates always go first; the announcement follows. */
-    private void pumpDialogs() {
-        main.post(() -> {
-            if (isDead()) return;
-            if (updateDialog != null || noticeDialog != null) return;
-            if (pendingNotice == null) return;
-            Notice next = pendingNotice;
-            pendingNotice = null;
-            showNotice(next);
-        });
-    }
-
-    /** Shows the announcement. It is deliberately not cancelable: the only way
-     *  past it is the button, and it appears again on the next launch. It never
-     *  covers an update prompt or a running download; those go first. */
-    private void showNotice(Notice n) {
-        main.post(() -> {
-            if (isDead()) return;
-            if (activity.getSharedPreferences("dfroot_ui", Context.MODE_PRIVATE)
-                    .getBoolean("notice_muted", false)) return;
-            if (noticeDialog != null) return;
-            if (updateDialog != null) {
-                pendingNotice = n;
-                return;
-            }
-            View view = LayoutInflater.from(activity)
-                    .inflate(R.layout.dialog_notice, null);
-            ((TextView) view.findViewById(R.id.noticeTitle)).setText(n.title);
-            ((TextView) view.findViewById(R.id.noticeContent)).setText(n.content);
-
-            Dialog dialog = new Dialog(activity);
-            dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-            dialog.setContentView(view);
-            // 历史优化：公告不再强制不可关闭。
-            dialog.setCancelable(true);
-            dialog.setCanceledOnTouchOutside(true);
-            Window window = dialog.getWindow();
-            if (window != null) {
-                window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-                window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-                WindowManager.LayoutParams lp = window.getAttributes();
-                lp.dimAmount = 0.45f;
-                window.setAttributes(lp);
-            }
-            view.findViewById(R.id.noticeOk).setOnClickListener(v -> dialog.dismiss());
-            view.findViewById(R.id.noticeOk).setOnLongClickListener(v -> {
-                activity.getSharedPreferences("dfroot_ui", Context.MODE_PRIVATE)
-                        .edit().putBoolean("notice_muted", true).apply();
-                dialog.dismiss();
-                Toast.makeText(activity, R.string.notice_never,
-                        Toast.LENGTH_SHORT).show();
-                return true;
-            });
-            view.findViewById(R.id.noticeCommunity).setOnClickListener(v -> {
-                try {
-                    activity.startActivity(new Intent(Intent.ACTION_VIEW,
-                            Uri.parse(activity.getString(R.string.community_url))));
-                } catch (Exception ignored) {
-                    // No browser installed; keep the dialog open.
-                }
-            });
-            dialog.setOnDismissListener(d -> {
-                if (noticeDialog == dialog) {
-                    noticeDialog = null;
-                    showingNotice = null;
-                }
-                pumpDialogs();
-            });
-            dialog.show();
-            if (window != null) sizeDialog(window);
-            noticeDialog = dialog;
-            showingNotice = n;
-            clampScrollHeight(view.findViewById(R.id.noticeScroller));
         });
     }
 
@@ -743,23 +549,6 @@ final class UpdateChecker {
             }
         }
         return out;
-    }
-
-    private static Release cachedRelease(SharedPreferences sp) {
-        String tag = sp.getString("cached_tag", null);
-        if (tag == null) return null;
-        return new Release(tag, sp.getString("cached_notes", ""),
-                sp.getString("cached_apk", null), sp.getString("cached_page", null));
-    }
-
-    private static final class Notice {
-        final String title;
-        final String content;
-
-        Notice(String title, String content) {
-            this.title = title;
-            this.content = content;
-        }
     }
 
     private static final class Release {

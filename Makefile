@@ -16,10 +16,12 @@ KMIS :=        \
     android16-6.12  \
     android17-6.18
 
-DDK_WF      := .github/workflows/build.yml
-
-DDK_IMAGE   ?= $(shell awk '/image: ghcr\.io\//{gsub(/.*image: /,"");gsub(/:.*$$/,"");print;exit}' $(DDK_WF))
-DDK_RELEASE ?= $(shell awk '/image: ghcr\.io\/ylarod\/ddk-min:/{sub(/.*-/,"");print;exit}' $(DDK_WF))
+# This fork's APK workflow no longer carries the upstream DDK matrix, so the
+# image and its release tag are kept here instead of being scraped out of the
+# workflow file (the old awk parse silently produced an empty image name).
+# Same images the base repo (dugongzi/DirtyFragX) and upstream build the LKMs in.
+DDK_IMAGE   ?= ghcr.io/ylarod/ddk-min
+DDK_RELEASE ?= 20260828
 
 SIGN_PASS  := df-ksu
 SIGN_ALIAS := df-ksu

@@ -56,7 +56,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean mLastFailed;
 
     /** Device-protected storage context: bootstrap.c reads its prefs from
-     *  /data/user_de/0/df.root/, so every pref the exploit depends on must live
+     *  /data/user_de/0/com.zitan.dirtyfragx/, so every pref the exploit depends on must live
      *  there, not in credential-protected storage. */
     private Context mDeCtx;
     /** Package name of the SU manager whose libksud.so gets staged, or null. */
@@ -131,7 +131,7 @@ public class MainActivity extends AppCompatActivity {
     protected void attachBaseContext(Context newBase) {
         SharedPreferences prefs = newBase.createDeviceProtectedStorageContext()
                 .getSharedPreferences("dfroot", MODE_PRIVATE);
-        java.util.Locale locale = localeFor(prefs.getString("language", "zh-TW"));
+        java.util.Locale locale = localeFor(prefs.getString("language", "zh"));
         java.util.Locale.setDefault(locale);
         android.content.res.Configuration config = new android.content.res.Configuration(
                 newBase.getResources().getConfiguration());
@@ -159,27 +159,14 @@ public class MainActivity extends AppCompatActivity {
         // The header is the app's name and nothing else. The version number that
         // used to ride next to it is still recorded, just not in the one line of
         // chrome the user has to look past to reach the cards: on every start here,
-        // and in the run log as "app version: ..." (ExploitRunner). What takes the
-        // headline instead is the update pill, but only once the check below has
-        // something to say - see showUpdatePill.
+        // and in the run log as "app version: ..." (ExploitRunner).
         Log.i(TAG, "version " + BuildConfig.VERSION_NAME);
         // NOTE: no app bar - the home page carries its own headline, so there is
         // no toolbar title, update pill or header controls to keep in sync.
 
-        // Startup update check. Gitee and GitHub are queried side by side and
-        // the faster answer wins, so mainland users hit Gitee and everyone else
-        // hits GitHub without an unreliable IP/region lookup. A hit downloads
-        // the APK in-app and hands it to the system installer.
+        // Update checking is manual only (Settings -> Check for updates). There is
+        // no startup check and no announcement dialog on launch.
         updateChecker = new UpdateChecker(this);
-        // Theme, accent and language switches call recreate(), which re-runs
-        // onCreate. Those are not launches, so only the first create of this
-        // activity (savedInstanceState == null) starts the network checks.
-        if (savedInstanceState == null) {
-            updateChecker.checkOnStart();
-            // The announcement is fetched from every mirror on each launch and
-            // has to be acknowledged with its button before it goes away.
-            updateChecker.checkAnnouncement();
-        }
 
         // SU Manager card: upstream 3.2 deleted the bundled assets/ksud, so the
         // exploit stages libksud.so out of the chosen manager's
@@ -1264,7 +1251,7 @@ public class MainActivity extends AppCompatActivity {
         if (theme == null || language == null) return;
         theme.check(prefs.getBoolean("dark_mode", false)
                 ? R.id.themeDark : R.id.themeLight);
-        String langPref = prefs.getString("language", "zh-TW");
+        String langPref = prefs.getString("language", "zh");
         if ("en".equals(langPref)) language.check(R.id.languageEn);
         else if ("zh-TW".equals(langPref) || "zh_TW".equals(langPref) || "zh-Hant".equals(langPref))
             language.check(R.id.languageZhTw);
@@ -1280,7 +1267,7 @@ public class MainActivity extends AppCompatActivity {
             if (!checked || running) return;
             String lang = id == R.id.languageEn ? "en"
                     : (id == R.id.languageZhTw ? "zh-TW" : "zh");
-            if (lang.equals(prefs.getString("language", "zh-TW"))) return;
+            if (lang.equals(prefs.getString("language", "zh"))) return;
             prefs.edit().putString("language", lang).apply();
             recreate();
         });

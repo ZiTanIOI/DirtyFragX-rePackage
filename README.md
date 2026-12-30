@@ -63,7 +63,7 @@ A: Set the **KernelSU Modules** card to Disabled and reroot. The switch works wi
 
 **Q: Module + Autorun and now I am bootlooping**
 
-A: Android usually detects the bootloop and offers Safe Mode; otherwise hold **Volume Down** during boot. From Safe Mode turn Autorun off and set KernelSU Modules to Disabled, or just uninstall DirtyFrag until you stabilise. If you cannot get far enough into the system, `adb uninstall df.root` from any PC works on user builds without root.
+A: Android usually detects the bootloop and offers Safe Mode; otherwise hold **Volume Down** during boot. From Safe Mode turn Autorun off and set KernelSU Modules to Disabled, or just uninstall DirtyFrag until you stabilise. If you cannot get far enough into the system, `adb uninstall com.zitan.dirtyfragx` from any PC works on user builds without root.
 
 **Q: How do I remove root cleanly?**
 

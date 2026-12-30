@@ -7,7 +7,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "df.root"
+        applicationId = "com.zitan.dirtyfragx"
         minSdk = 32
         targetSdk = 37
         versionCode = 200

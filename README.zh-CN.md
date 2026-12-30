@@ -66,7 +66,7 @@ A：把 **KernelSU Modules** 卡片设为 Disabled 后重新 root。该开关无
 
 **Q：模块 + Autorun，现在开机循环了**
 
-A：Android 通常能检测到开机循环并提供安全模式；否则在启动时按住**音量下键**。进入安全模式后关闭 Autorun、把 KernelSU Modules 设为 Disabled，或者在稳定之前直接卸载 DirtyFrag。如果连系统都进不去，在任意 PC 上执行 `adb uninstall df.root` 即可（用户版本无需 root）。
+A：Android 通常能检测到开机循环并提供安全模式；否则在启动时按住**音量下键**。进入安全模式后关闭 Autorun、把 KernelSU Modules 设为 Disabled，或者在稳定之前直接卸载 DirtyFrag。如果连系统都进不去，在任意 PC 上执行 `adb uninstall com.zitan.dirtyfragx` 即可（用户版本无需 root）。
 
 **Q：如何干净地移除 root？**
 

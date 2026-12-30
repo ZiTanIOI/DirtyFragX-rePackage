@@ -120,7 +120,7 @@ public final class Neo8Preflight {
         }
         if (!id.contains("uid=0")) {
             r.append("[提示] 当前拿不到 uid=0。若已装 KernelSU 系管理器，\n")
-             .append("       去「超级用户」给 df.root 授权；KSU 不自动弹授权框。\n")
+             .append("       去「超级用户」给 com.zitan.dirtyfragx 授权；KSU 不自动弹授权框。\n")
              .append("       （提权前本来就没有 root，这条只是说明，不是故障。）\n");
         }
 
